@@ -1,5 +1,6 @@
 import { config } from "dotenv";
 import { z } from "zod";
+import { buildCorsOrigins } from "../http/cors-origins.js";
 
 config();
 
@@ -41,5 +42,13 @@ if (!parsed.success) {
 
 export const env = {
   ...parsed.data,
-  corsOrigins: parsed.data.CORS_ORIGINS.split(",").map((origin) => origin.trim()),
+  corsOrigins: buildCorsOrigins({
+    corsOrigins: parsed.data.CORS_ORIGINS,
+    appUrls: [
+      parsed.data.BACK_OFFICE_APP_URL,
+      parsed.data.VENDOR_APP_URL,
+      parsed.data.CORPORATE_APP_URL,
+      parsed.data.MARKETPLACE_APP_URL,
+    ],
+  }),
 };

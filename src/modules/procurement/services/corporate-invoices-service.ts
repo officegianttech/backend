@@ -14,6 +14,7 @@ import { requireCorporatePermission } from "../../organizations/lib/require-corp
 import {
   fromPaystackAmountKobo,
   initializePaystackTransaction,
+  paystackChannel,
   toPaystackAmountKobo,
   verifyPaystackTransaction,
   verifyPaystackWebhookSignature,
@@ -132,6 +133,7 @@ export type PublicPayment = {
   overpaymentAmount: number;
   currency: string;
   method: string;
+  channel: string;
   status: PaymentStatus;
   reference: string;
   providerReference: string;
@@ -207,6 +209,7 @@ export function toPublicPayment(doc: PaymentDoc | Payment): PublicPayment {
     overpaymentAmount: doc.overpaymentAmount ?? 0,
     currency: doc.currency,
     method: doc.method,
+    channel: doc.channel ?? "",
     status: doc.status,
     reference: doc.reference,
     providerReference: doc.providerReference ?? "",
@@ -967,6 +970,7 @@ type VerifiedChargeInput = {
   providerReference: string;
   verifiedAmountKobo: number;
   verifiedCurrency: string;
+  channel: string;
 };
 
 function nairaOverpayment(verifiedAmount: number, invoiceTotal: number) {
@@ -979,6 +983,7 @@ async function failVerifiedPayment(
     providerReference: string;
     verifiedAmount: number;
     verifiedCurrency: string;
+    channel?: string;
     failureReason: string;
   },
 ): Promise<PaymentDoc> {
@@ -995,6 +1000,7 @@ async function failVerifiedPayment(
         providerReference: input.providerReference || payment.providerReference,
         verifiedAmount: input.verifiedAmount,
         verifiedCurrency: input.verifiedCurrency,
+        ...(input.channel !== undefined ? { channel: input.channel } : {}),
         overpaymentAmount: 0,
         failureReason: input.failureReason,
       },
@@ -1014,7 +1020,7 @@ async function failVerifiedPayment(
 async function attemptSettleVerifiedPayment(
   input: VerifiedChargeInput,
 ): Promise<SettleAttempt> {
-  const { payment, providerReference, verifiedAmountKobo } = input;
+  const { payment, providerReference, verifiedAmountKobo, channel } = input;
   const verifiedAmount = fromPaystackAmountKobo(verifiedAmountKobo);
   const verifiedCurrency = (input.verifiedCurrency || "").toUpperCase();
 
@@ -1037,6 +1043,7 @@ async function attemptSettleVerifiedPayment(
       providerReference,
       verifiedAmount,
       verifiedCurrency,
+      channel,
       failureReason: message,
     });
     return { ok: false, reason, message };
@@ -1065,6 +1072,7 @@ async function attemptSettleVerifiedPayment(
     providerReference: providerReference || payment.providerReference,
     verifiedAmount,
     verifiedCurrency,
+    channel,
     overpaymentAmount,
     failureReason: "",
   };
@@ -1248,6 +1256,7 @@ export async function initializeCorporateInvoicePayment(
       overpaymentAmount: 0,
       currency: invoice.currency || "NGN",
       method: "paystack",
+      channel: "",
       status: "pending",
       reference,
       providerReference: "",
@@ -1277,7 +1286,7 @@ export async function initializeCorporateInvoicePayment(
         corporateId: String(corporate._id),
         paymentId: String(payment._id),
       },
-      callbackUrl: `${env.CORPORATE_APP_URL}/corporate/invoices`,
+      callbackUrl: `${env.CORPORATE_APP_URL}/dashboard/invoices`,
     });
 
     return {
@@ -1347,11 +1356,13 @@ export async function verifyCorporateInvoicePayment(
   }
 
   const verified = await verifyPaystackTransaction(reference);
+  const channel = paystackChannel(verified.channel);
   if (verified.status !== "success") {
     await failVerifiedPayment(payment, {
       providerReference: String(verified.id ?? ""),
       verifiedAmount: fromPaystackAmountKobo(verified.amount ?? 0),
       verifiedCurrency: (verified.currency || "").toUpperCase(),
+      channel,
       failureReason:
         verified.gateway_response || "Payment was not successful",
     });
@@ -1366,6 +1377,7 @@ export async function verifyCorporateInvoicePayment(
     providerReference: String(verified.id ?? ""),
     verifiedAmountKobo: verified.amount,
     verifiedCurrency: verified.currency,
+    channel,
   });
 }
 
@@ -1423,11 +1435,13 @@ export async function handlePaystackWebhook(
 
   // Re-verify with Paystack — never trust webhook body alone for amount.
   const verified = await verifyPaystackTransaction(reference);
+  const channel = paystackChannel(verified.channel);
   if (verified.status !== "success") {
     await failVerifiedPayment(payment, {
       providerReference: String(verified.id ?? event.data?.id ?? ""),
       verifiedAmount: fromPaystackAmountKobo(verified.amount ?? 0),
       verifiedCurrency: (verified.currency || "").toUpperCase(),
+      channel,
       failureReason:
         verified.gateway_response || "Payment was not successful",
     });
@@ -1439,6 +1453,7 @@ export async function handlePaystackWebhook(
     providerReference: String(verified.id ?? event.data?.id ?? ""),
     verifiedAmountKobo: verified.amount,
     verifiedCurrency: verified.currency,
+    channel,
   });
 
   if (!outcome.ok) {

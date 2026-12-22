@@ -5,7 +5,7 @@ export async function sendInquiryReceivedEmail(input: {
   email: string;
   firstName: string;
 }) {
-  const marketplaceUrl = `${env.CORPORATE_APP_URL.replace(/\/$/, "")}/marketplace`;
+  const marketplaceUrl = env.MARKETPLACE_APP_URL.replace(/\/$/, "");
 
   await sendTemplateEmail({
     to: input.email,

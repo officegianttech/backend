@@ -122,6 +122,10 @@ export function verifyPaystackTransaction(reference: string) {
   );
 }
 
+export function paystackChannel(value: string | null | undefined) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
 /** Paystack signs webhooks with HMAC SHA512 of the raw body using the secret key. */
 export function verifyPaystackWebhookSignature(
   rawBody: Buffer | string,

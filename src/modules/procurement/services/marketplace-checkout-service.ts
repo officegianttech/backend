@@ -12,6 +12,7 @@ import { VendorModel } from "../../organizations/models/vendor.js";
 import {
   fromPaystackAmountKobo,
   initializePaystackTransaction,
+  paystackChannel,
   toPaystackAmountKobo,
   verifyPaystackTransaction,
 } from "../../payments/lib/paystack.js";
@@ -104,6 +105,7 @@ async function failPayment(
     providerReference?: string;
     verifiedAmount?: number;
     verifiedCurrency?: string;
+    channel?: string;
     failureReason: string;
   },
 ) {
@@ -119,6 +121,7 @@ async function failPayment(
         providerReference: input.providerReference || payment.providerReference,
         verifiedAmount: input.verifiedAmount ?? payment.verifiedAmount,
         verifiedCurrency: input.verifiedCurrency ?? payment.verifiedCurrency,
+        ...(input.channel !== undefined ? { channel: input.channel } : {}),
         overpaymentAmount: 0,
         failureReason: input.failureReason,
       },
@@ -608,6 +611,7 @@ export async function createMarketplaceCheckout(
       overpaymentAmount: 0,
       currency: "NGN",
       method: "paystack",
+      channel: "",
       status: "pending",
       reference,
       providerReference: "",
@@ -652,7 +656,7 @@ export async function createMarketplaceCheckout(
         paymentId: String(payment._id),
         userId: String(user._id),
       },
-      callbackUrl: `${env.MARKETPLACE_APP_URL}/marketplace/checkout/success`,
+      callbackUrl: `${env.MARKETPLACE_APP_URL}/checkout/success`,
     });
 
     return {
@@ -910,11 +914,13 @@ export async function settleMarketplacePayment(payment: PaymentDoc): Promise<{
   }
 
   const verified = await verifyPaystackTransaction(payment.reference);
+  const channel = paystackChannel(verified.channel);
   if (verified.status !== "success") {
     await failPayment(payment, {
       providerReference: String(verified.id ?? ""),
       verifiedAmount: fromPaystackAmountKobo(verified.amount ?? 0),
       verifiedCurrency: (verified.currency || "").toUpperCase(),
+      channel,
       failureReason:
         verified.gateway_response || "Payment was not successful",
     });
@@ -950,6 +956,7 @@ export async function settleMarketplacePayment(payment: PaymentDoc): Promise<{
       providerReference: String(verified.id ?? ""),
       verifiedAmount,
       verifiedCurrency,
+      channel,
       failureReason: "Paid currency does not match checkout",
     });
     return { handled: true, reason: "currency_mismatch" };
@@ -960,6 +967,7 @@ export async function settleMarketplacePayment(payment: PaymentDoc): Promise<{
       providerReference: String(verified.id ?? ""),
       verifiedAmount,
       verifiedCurrency,
+      channel,
       failureReason: "Paid amount is below the checkout total",
     });
     return { handled: true, reason: "underpaid" };
@@ -978,6 +986,7 @@ export async function settleMarketplacePayment(payment: PaymentDoc): Promise<{
         providerReference: String(verified.id ?? payment.providerReference),
         verifiedAmount,
         verifiedCurrency,
+        channel,
         overpaymentAmount,
         settledAt,
         failureReason: "",

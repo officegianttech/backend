@@ -159,4 +159,39 @@ export const marketplacePaths: OpenAPIV3.PathsObject = {
       },
     },
   },
+  "/marketplace/orders/track": {
+    post: {
+      tags: ["Marketplace"],
+      summary: "Track a marketplace order by number and checkout email",
+      operationId: "trackMarketplaceOrder",
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["orderNumber", "email"],
+              properties: {
+                orderNumber: { type: "string" },
+                email: { type: "string", format: "email" },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description:
+            "Order details and customer timeline derived from payment, order, and deliveries",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/SuccessEnvelope" },
+            },
+          },
+        },
+        "400": { $ref: "#/components/responses/BadRequest" },
+        "404": { $ref: "#/components/responses/NotFound" },
+      },
+    },
+  },
 };

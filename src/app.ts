@@ -4,6 +4,7 @@ import helmet from "helmet";
 import morgan from "morgan";
 import { DOCS_PATH, setupSwagger } from "./docs/setup.js";
 import { env } from "./shared/config/env.js";
+import { isAllowedCorsOrigin } from "./shared/http/cors-origins.js";
 import {
   errorHandler,
   notFoundHandler,
@@ -32,9 +33,22 @@ export function createApp() {
         : undefined,
     }),
   );
+  app.use((req, res, next) => {
+    if (req.headers["access-control-request-private-network"] === "true") {
+      res.setHeader("Access-Control-Allow-Private-Network", "true");
+    }
+    next();
+  });
   app.use(
     cors({
-      origin: env.corsOrigins,
+      origin(origin, callback) {
+        callback(
+          null,
+          isAllowedCorsOrigin(origin, env.corsOrigins, {
+            allowLocalDev: env.NODE_ENV !== "production",
+          }),
+        );
+      },
       credentials: true,
     }),
   );

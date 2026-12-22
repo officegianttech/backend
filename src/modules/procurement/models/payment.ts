@@ -77,6 +77,12 @@ const paymentSchema = new Schema(
       required: true,
       default: "paystack",
     },
+    /** Paystack `channel` as returned on verify (e.g. card, bank, ussd). */
+    channel: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     status: {
       type: String,
       enum: PAYMENT_STATUSES,

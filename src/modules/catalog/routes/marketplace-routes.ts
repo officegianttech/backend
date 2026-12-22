@@ -4,6 +4,7 @@ import {
   createMarketplaceCheckout,
   getMarketplaceCheckoutByReference,
 } from "../../procurement/services/marketplace-checkout-service.js";
+import { trackMarketplaceOrder } from "../../procurement/services/marketplace-track-service.js";
 import {
   getMarketplaceProduct,
   listMarketplaceCategories,
@@ -36,5 +37,10 @@ marketplaceRouter.post("/checkout", async (req, res) => {
 
 marketplaceRouter.get("/checkout", async (req, res) => {
   const result = await getMarketplaceCheckoutByReference(req);
+  sendData(res, result, "Success");
+});
+
+marketplaceRouter.post("/orders/track", async (req, res) => {
+  const result = await trackMarketplaceOrder(req);
   sendData(res, result, "Success");
 });
