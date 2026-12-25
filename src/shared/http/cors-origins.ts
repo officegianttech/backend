@@ -23,6 +23,32 @@ function withLoopbackTwin(origin: string) {
   return origins;
 }
 
+function withWwwTwin(origin: string) {
+  try {
+    const url = new URL(origin);
+    if (
+      url.hostname === "localhost" ||
+      url.hostname === "127.0.0.1" ||
+      url.hostname === "[::1]" ||
+      isPrivateLanHost(url.hostname)
+    ) {
+      return [origin];
+    }
+    if (url.hostname.startsWith("www.")) {
+      url.hostname = url.hostname.slice(4);
+    } else {
+      url.hostname = `www.${url.hostname}`;
+    }
+    return url.origin === origin ? [origin] : [origin, url.origin];
+  } catch {
+    return [origin];
+  }
+}
+
+function withOriginTwins(origin: string) {
+  return withLoopbackTwin(origin).flatMap(withWwwTwin);
+}
+
 function isPrivateLanHost(hostname: string) {
   const parts = hostname.split(".");
   if (parts.length !== 4) return false;
@@ -66,7 +92,7 @@ export function buildCorsOrigins(input: {
     .map(originFromUrl)
     .filter((value): value is string => Boolean(value));
 
-  return [...new Set([...fromList, ...fromApps].flatMap(withLoopbackTwin))];
+  return [...new Set([...fromList, ...fromApps].flatMap(withOriginTwins))];
 }
 
 export function isAllowedCorsOrigin(

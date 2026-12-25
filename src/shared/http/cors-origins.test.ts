@@ -23,6 +23,7 @@ describe("buildCorsOrigins", () => {
         "http://localhost:5175",
         "http://localhost:5176",
         "https://officegiant.app",
+        "https://www.officegiant.app",
       ].sort(),
     );
   });
