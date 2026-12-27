@@ -21,6 +21,7 @@ import {
 } from "../lib/session-cookie.js";
 import { MembershipModel } from "../models/membership.js";
 import { UserModel } from "../models/user.js";
+import { issueAndSendIndividualWelcome } from "./email-verification-service.js";
 
 const registerVendorSchema = z.object({
   firstName: z.string().trim().min(1, "Enter your first name"),
@@ -30,11 +31,44 @@ const registerVendorSchema = z.object({
   tradingName: z.string().trim().min(2, "Enter your company name"),
 });
 
+function nationalPhoneDigits(value: string): string {
+  return value.replace(/\D/g, "").replace(/^0+/, "");
+}
+
+function toStoredPhone(countryCode: string, national: string): string {
+  const code = countryCode.trim();
+  const prefix = code.startsWith("+") ? code : `+${code}`;
+  return `${prefix}${nationalPhoneDigits(national)}`;
+}
+
 const registerIndividualSchema = z.object({
   firstName: z.string().trim().min(1, "Enter your first name"),
   lastName: z.string().trim().min(1, "Enter your last name"),
   email: z.email("Enter a valid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
+  phoneCountryCode: z
+    .string()
+    .trim()
+    .regex(/^\+\d{1,4}$/, "Enter a valid country code")
+    .optional(),
+  phone: z.string().trim().optional(),
+}).superRefine((data, context) => {
+  const digits = nationalPhoneDigits(data.phone ?? "");
+  if (digits.length === 0) return;
+  if (!data.phoneCountryCode) {
+    context.addIssue({
+      code: "custom",
+      path: ["phoneCountryCode"],
+      message: "Enter a valid country code",
+    });
+  }
+  if (digits.length < 7) {
+    context.addIssue({
+      code: "custom",
+      path: ["phone"],
+      message: "Enter a valid phone number",
+    });
+  }
 });
 
 const registerCorporateSchema = z.object({
@@ -71,6 +105,7 @@ type PublicUser = {
   lastName: string;
   phone: string;
   status: string;
+  emailVerified: boolean;
 };
 
 type PublicMembership = {
@@ -136,6 +171,8 @@ function toPublicUser(user: {
   lastName: string;
   phone?: string | null;
   status: string;
+  emailVerifiedAt?: Date | null;
+  emailVerifySentAt?: Date | null;
 }): PublicUser {
   return {
     id: user.id,
@@ -144,6 +181,7 @@ function toPublicUser(user: {
     lastName: user.lastName,
     phone: user.phone?.trim() || "",
     status: user.status,
+    emailVerified: Boolean(user.emailVerifiedAt) || !user.emailVerifySentAt,
   };
 }
 
@@ -319,12 +357,22 @@ export async function registerIndividual(input: unknown): Promise<AuthResult> {
   const passwordHash = await bcrypt.hash(data.password, 12);
 
   try {
+    const phoneDigits = nationalPhoneDigits(data.phone ?? "");
     const user = await UserModel.create({
       email: data.email,
       passwordHash,
       firstName: data.firstName,
       lastName: data.lastName,
+      ...(phoneDigits && data.phoneCountryCode
+        ? { phone: toStoredPhone(data.phoneCountryCode, data.phone ?? "") }
+        : {}),
     });
+
+    try {
+      await issueAndSendIndividualWelcome(user);
+    } catch (error) {
+      console.error("Welcome email failed", error);
+    }
 
     return {
       user: toPublicUser(user),

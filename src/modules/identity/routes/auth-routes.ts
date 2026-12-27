@@ -17,6 +17,16 @@ import {
   registerIndividual,
   registerVendor,
 } from "../services/auth-service.js";
+import {
+  confirmEmail,
+  resendEmailConfirmation,
+} from "../services/email-verification-service.js";
+import {
+  FORGOT_MESSAGE,
+  requestPasswordReset,
+  resetPassword,
+  verifyPasswordResetCode,
+} from "../services/password-reset-service.js";
 
 export const authRouter = Router();
 
@@ -39,6 +49,37 @@ authRouter.post("/register/corporate", async (req, res) => {
   const token = await createBrowserSession(result.user.id);
   setSessionCookie(res, token);
   sendData(res, result, "Account created successfully", 201);
+});
+
+authRouter.post("/confirm-email", async (req, res) => {
+  const result = await confirmEmail(req.body);
+  sendData(res, result, "Email confirmed");
+});
+
+authRouter.post("/confirm-email/resend", async (req, res) => {
+  const result = await resendEmailConfirmation(req);
+  sendData(
+    res,
+    result,
+    result.emailVerified
+      ? "Email already confirmed"
+      : "Confirmation email sent",
+  );
+});
+
+authRouter.post("/password/forgot", async (req, res) => {
+  const result = await requestPasswordReset(req.body);
+  sendData(res, result, FORGOT_MESSAGE);
+});
+
+authRouter.post("/password/verify", async (req, res) => {
+  const result = await verifyPasswordResetCode(req.body);
+  sendData(res, result, "Code confirmed");
+});
+
+authRouter.post("/password/reset", async (req, res) => {
+  const result = await resetPassword(req.body);
+  sendData(res, result, "Password updated");
 });
 
 authRouter.post("/login", async (req, res) => {

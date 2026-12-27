@@ -34,6 +34,16 @@ export const authPaths: OpenAPIV3.PathsObject = {
                 password: { type: "string", format: "password", minLength: 8 },
                 firstName: { type: "string" },
                 lastName: { type: "string" },
+                phoneCountryCode: {
+                  type: "string",
+                  example: "+234",
+                  description: "E.164 country calling code, including +",
+                },
+                phone: {
+                  type: "string",
+                  example: "8012345678",
+                  description: "National number without country code",
+                },
               },
             },
           },
@@ -132,6 +142,157 @@ export const authPaths: OpenAPIV3.PathsObject = {
         },
         "400": { $ref: "#/components/responses/BadRequest" },
         "409": { $ref: "#/components/responses/Conflict" },
+      },
+    },
+  },
+  "/auth/confirm-email": {
+    post: {
+      tags: ["Auth"],
+      summary: "Confirm marketplace email from welcome link",
+      operationId: "confirmEmail",
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["token"],
+              properties: {
+                token: { type: "string" },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description: "Email confirmed",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/SuccessEnvelope" },
+            },
+          },
+        },
+        "400": { $ref: "#/components/responses/BadRequest" },
+      },
+    },
+  },
+  "/auth/confirm-email/resend": {
+    post: {
+      tags: ["Auth"],
+      summary: "Resend marketplace welcome confirmation email",
+      operationId: "resendEmailConfirmation",
+      security: [{ VendorSession: [] }],
+      responses: {
+        "200": {
+          description: "Confirmation email sent or already confirmed",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/SuccessEnvelope" },
+            },
+          },
+        },
+        "401": { $ref: "#/components/responses/Unauthorized" },
+        "429": { description: "Resend cooldown" },
+      },
+    },
+  },
+  "/auth/password/forgot": {
+    post: {
+      tags: ["Auth"],
+      summary: "Request a password reset code",
+      operationId: "requestPasswordReset",
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["email"],
+              properties: {
+                email: { type: "string", format: "email" },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description:
+            "Always returned for a valid email so account existence is not leaked",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/SuccessEnvelope" },
+            },
+          },
+        },
+        "400": { $ref: "#/components/responses/BadRequest" },
+      },
+    },
+  },
+  "/auth/password/verify": {
+    post: {
+      tags: ["Auth"],
+      summary: "Verify password reset code",
+      operationId: "verifyPasswordResetCode",
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["email", "code"],
+              properties: {
+                email: { type: "string", format: "email" },
+                code: { type: "string", example: "482193" },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description: "Code confirmed; short-lived reset token returned",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/SuccessEnvelope" },
+            },
+          },
+        },
+        "400": { $ref: "#/components/responses/BadRequest" },
+      },
+    },
+  },
+  "/auth/password/reset": {
+    post: {
+      tags: ["Auth"],
+      summary: "Set a new password with a reset token",
+      operationId: "resetPassword",
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["resetToken", "password"],
+              properties: {
+                resetToken: { type: "string" },
+                password: { type: "string", format: "password", minLength: 8 },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          description: "Password updated; sessions revoked; no login cookie",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/SuccessEnvelope" },
+            },
+          },
+        },
+        "400": { $ref: "#/components/responses/BadRequest" },
       },
     },
   },

@@ -40,6 +40,50 @@ const userSchema = new Schema(
       type: Date,
       default: null,
     },
+    emailVerifyTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    emailVerifyExpiresAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    emailVerifySentAt: {
+      type: Date,
+      default: null,
+    },
+    passwordResetCodeHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    passwordResetExpiresAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    passwordResetSentAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    passwordResetFailedAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
+    passwordResetTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    passwordResetTokenExpiresAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
   },
   {
     timestamps: true,

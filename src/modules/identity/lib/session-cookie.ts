@@ -38,6 +38,10 @@ export async function destroyBrowserSession(token: string | undefined) {
   await SessionModel.deleteOne({ tokenHash: hashToken(token) });
 }
 
+export async function destroySessionsForUser(userId: string) {
+  await SessionModel.deleteMany({ userId });
+}
+
 export async function findActiveSession(token: string | undefined) {
   if (!token) return null;
   return SessionModel.findOne({

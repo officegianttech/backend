@@ -6,6 +6,7 @@ import { env } from "../../../shared/config/env.js";
 import { AppError } from "../../../shared/middleware/error-handler.js";
 import { ProductModel } from "../../catalog/models/product.js";
 import { getCategorySummaries } from "../../catalog/services/category-service.js";
+import { EMAIL_UNVERIFIED_CODE } from "../../identity/lib/email-verify-token.js";
 import { requireUser } from "../../identity/lib/require-user.js";
 import { UserModel } from "../../identity/models/user.js";
 import { VendorModel } from "../../organizations/models/vendor.js";
@@ -17,6 +18,7 @@ import {
   verifyPaystackTransaction,
 } from "../../payments/lib/paystack.js";
 import { marketplaceOrderMoney } from "../lib/marketplace-money.js";
+import { sendMarketplaceOrderPlacedEmail } from "./marketplace-order-mail.js";
 import {
   classifyStockFailure,
   computeLinesMoney,
@@ -371,6 +373,11 @@ export async function createMarketplaceCheckout(
   req: Request,
 ): Promise<MarketplaceCheckoutStartResult> {
   const { user } = await requireUser(req);
+  if (!user.emailVerifiedAt && user.emailVerifySentAt) {
+    throw new AppError("Confirm your email to check out", 403, {
+      code: EMAIL_UNVERIFIED_CODE,
+    });
+  }
   const data = checkoutInputSchema.parse(req.body);
 
   const mergedQty = new Map<string, number>();
@@ -881,6 +888,10 @@ async function createOrderFromPaidCheckout(
     );
 
     await session.commitTransaction();
+    await sendMarketplaceOrderPlacedEmail({
+      order,
+      fulfillments: fulfillmentDocs,
+    });
     return { order, fulfillments: fulfillmentDocs, created: true };
   } catch (error) {
     await session.abortTransaction();
