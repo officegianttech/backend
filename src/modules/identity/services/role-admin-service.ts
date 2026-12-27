@@ -103,10 +103,25 @@ export function listPermissionCatalog() {
   return getPermissionCatalog();
 }
 
+function escapeRegex(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export async function listRoles(
   input: PaginationInput,
+  q?: string,
 ): Promise<PaginatedResult<PublicAdminRole>> {
-  const filter = { status: "active" as const };
+  const filter: Record<string, unknown> = { status: "active" };
+  const query = q?.trim();
+  if (query) {
+    const pattern = new RegExp(escapeRegex(query), "i");
+    filter.$or = [
+      { name: pattern },
+      { slug: pattern },
+      { description: pattern },
+    ];
+  }
+
   const [total, roles] = await Promise.all([
     RoleModel.countDocuments(filter),
     RoleModel.find(filter)

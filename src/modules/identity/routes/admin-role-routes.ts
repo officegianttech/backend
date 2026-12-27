@@ -26,7 +26,8 @@ adminPermissionRouter.get("/", async (req, res) => {
 adminRoleRouter.get("/", async (req, res) => {
   await requirePermission(req, "roles.read");
   const pagination = parsePagination(req.query);
-  const data = await listRoles(pagination);
+  const q = typeof req.query.q === "string" ? req.query.q : undefined;
+  const data = await listRoles(pagination, q);
   sendData(res, data, "Roles retrieved");
 });
 
